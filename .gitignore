@@ -176,4 +176,4 @@ cython_debug/
 
 
 # Local app data (SQLite)
-/data/
+data/
