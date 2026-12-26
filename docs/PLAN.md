@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Parts 1-3 complete. Part 4 complete pending commit.
+Status: Parts 1-6 complete pending commit.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -113,11 +113,11 @@ Success criteria:
 Goal: a proposed Kanban schema, saved as JSON, documented in `docs/`, signed off by the user. No code yet.
 
 Substeps:
-- [ ] Write `docs/database.md`: approach (SQLite, JSON schema file, single board per user for MVP, multi-user ready), entities, relationships, column rename and card move rules, and how the DB file is created
-- [ ] Write `docs/schema.json`: JSON Schema (draft 2020-12) for the board document, covering users, boards, columns (fixed order, renameable title), cards (title, details, column, position)
-- [ ] Include one example board document in `docs/schema.json` or a sibling file, matching the demo `initialData`
-- [ ] Decide and document ordering: integer `position` per column vs. fractional keys (recommend integer, re-numbered on write, simple for MVP)
-- [ ] User signs off
+- [x] Write `docs/database.md`: approach (SQLite, JSON schema file, single board per user for MVP, multi-user ready), entities, relationships, column rename and card move rules, and how the DB file is created
+- [x] Write `docs/schema.json`: JSON Schema (draft 2020-12) for the board document returned by the API (columns with renameable titles, cards with title and details). The table definitions, including users, boards and positions, are in `docs/database.md`
+- [x] Include one example board document in `docs/schema.json` or a sibling file, matching the demo `initialData`
+- [x] Decide and document ordering: integer `position` per column vs. fractional keys (recommend integer, re-numbered on write, simple for MVP)
+- [x] User signs off
 
 Proposed entities (for review):
 - `users` (id, username, password_hash placeholder, created_at)
@@ -138,20 +138,20 @@ Success criteria:
 Goal: API routes to read and change the Kanban for a given user. SQLite DB created if missing. Thoroughly unit tested.
 
 Substeps:
-- [ ] Add SQLite access layer (standard library `sqlite3` or SQLAlchemy Core if it keeps code simpler; decide at start of part)
-- [ ] `init_db()` creates tables from the approved schema if the file does not exist; runs at app startup
-- [ ] Seed the `user` account and their board with the demo data on first creation
-- [ ] Pydantic models for board, column, card, and request bodies
-- [ ] Routes (all require the signed-in user; user is hardcoded `user` for MVP, passed through a dependency):
+- [x] Add SQLite access layer (standard library `sqlite3` or SQLAlchemy Core if it keeps code simpler; decide at start of part)
+- [x] `init_db()` creates tables from the approved schema if the file does not exist; runs at app startup
+- [x] Seed the `user` account and their board with the demo data on first creation
+- [x] Pydantic models for board, column, card, and request bodies
+- [x] Routes (all require the signed-in user; user is hardcoded `user` for MVP, passed through a dependency):
   - `GET /api/board` - full board
   - `PATCH /api/columns/{id}` - rename
   - `POST /api/cards` - create (column id, title, details)
   - `PATCH /api/cards/{id}` - edit title/details
   - `DELETE /api/cards/{id}`
   - `PUT /api/board/order` or `POST /api/cards/{id}/move` - move card to column and position
-- [ ] Backend login route `POST /api/login` (checks `user` / `password`, sets a session cookie) - so Part 4's client-side check is replaced
-- [ ] Validation errors return 4xx with clear messages; no extra defensive code beyond that
-- [ ] DB path from env var `DATA_DIR` (default `data/`), so tests use a temp directory
+- [x] Backend login route `POST /api/login` (checks `user` / `password`, sets a session cookie) - so Part 4's client-side check is replaced
+- [x] Validation errors return 4xx with clear messages; no extra defensive code beyond that
+- [x] DB path from env var `DATA_DIR` (default `data/`), so tests use a temp directory
 
 Tests:
 - Unit (pytest): `init_db` creates file and tables when missing; does not wipe an existing DB.
