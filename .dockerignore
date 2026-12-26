@@ -1,8 +1,11 @@
 .git
+**/node_modules
+**/.next
+**/out
 **/.venv
 **/__pycache__
 **/.pytest_cache
-frontend
+**/test-results
 data
 docs
 scripts
