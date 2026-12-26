@@ -9,10 +9,10 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import ai, board
+from app import ai, assistant, board
 from app.auth import SESSION_COOKIE, new_session_token, verify_password
 from app.db import connect, init_db
-from app.models import CardCreate, CardMove, CardUpdate, ColumnUpdate, LoginRequest
+from app.models import CardCreate, CardMove, CardUpdate, ChatRequest, ColumnUpdate, LoginRequest
 
 DEFAULT_STATIC_DIR = Path(os.environ.get("STATIC_DIR", Path(__file__).resolve().parent.parent / "static"))
 DEFAULT_DB_PATH = Path(os.environ.get("DATA_DIR", "data")) / "kanban.db"
@@ -118,6 +118,11 @@ def create_app(
     def ai_ping(user_id: UserId) -> dict[str, str]:
         answer = ai.chat([{"role": "user", "content": "What is 2+2? Reply with the number only."}])
         return {"answer": answer}
+
+    @app.post("/api/chat")
+    def chat(body: ChatRequest, user_id: UserId, conn: Db) -> assistant.AssistantReply:
+        current = board.get_board(conn, user_id)
+        return assistant.ask(current, body.history, body.message)
 
     # Mounted last so /api routes take precedence over static files.
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
