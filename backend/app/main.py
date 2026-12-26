@@ -14,7 +14,7 @@ from app.auth import SESSION_COOKIE, new_session_token, verify_password
 from app.db import connect, init_db
 from app.models import CardCreate, CardMove, CardUpdate, ColumnUpdate, LoginRequest
 
-DEFAULT_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+DEFAULT_STATIC_DIR = Path(os.environ.get("STATIC_DIR", Path(__file__).resolve().parent.parent / "static"))
 DEFAULT_DB_PATH = Path(os.environ.get("DATA_DIR", "data")) / "kanban.db"
 
 

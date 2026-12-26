@@ -1,22 +1,18 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useState } from "react";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { LoginForm } from "@/components/LoginForm";
-import { isLoggedIn, logout, subscribe } from "@/lib/auth";
 
 export default function Home() {
-  // The server render and the first client render have no session yet (null),
-  // so the board never shows for signed-out users.
-  const signedIn = useSyncExternalStore(subscribe, isLoggedIn, () => null);
+  // The board asks the server for its data. If the server says the user is not
+  // signed in, the board switches to the login form.
+  const [view, setView] = useState<"board" | "login">("board");
+  const showLogin = useCallback(() => setView("login"), []);
+  const showBoard = useCallback(() => setView("board"), []);
 
-  if (signedIn === null) {
-    return null;
+  if (view === "login") {
+    return <LoginForm onSuccess={showBoard} />;
   }
-
-  if (!signedIn) {
-    return <LoginForm />;
-  }
-
-  return <KanbanBoard onLogout={logout} />;
+  return <KanbanBoard onSignedOut={showLogin} />;
 }

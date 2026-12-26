@@ -1,17 +1,28 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { login } from "@/lib/auth";
+import { ApiError, login } from "@/lib/api";
 
-export const LoginForm = () => {
+type LoginFormProps = {
+  onSuccess: () => void;
+};
+
+export const LoginForm = ({ onSuccess }: LoginFormProps) => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!login(username, password)) {
-      setError("Invalid username or password.");
+    try {
+      await login(username, password);
+      onSuccess();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Invalid username or password."
+          : "Could not sign in. Try again."
+      );
     }
   };
 

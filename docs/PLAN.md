@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Parts 1-6 complete pending commit.
+Status: Parts 1-7 complete pending commit.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -169,12 +169,12 @@ Success criteria:
 Goal: the board loads from and saves to the API. Refresh keeps changes.
 
 Substeps:
-- [ ] `frontend/src/lib/api.ts` - typed fetch wrappers for each route; `credentials: "include"`
-- [ ] `KanbanBoard` loads `GET /api/board` on mount; shows a loading state and an error state
-- [ ] Rename, add, edit, delete, and move call the API; optimistic update with rollback on failure
-- [ ] Replace client-side login from Part 4 with `POST /api/login`; log out calls the backend
-- [ ] Remove `initialData` from production code path (keep it only in tests if needed)
-- [ ] Update Playwright tests to use a fresh DB per run (`DATA_DIR` set to a temp dir)
+- [x] `frontend/src/lib/api.ts` - typed fetch wrappers for each route; `credentials: "include"`
+- [x] `KanbanBoard` loads `GET /api/board` on mount; shows a loading state and an error state
+- [x] Rename, add, edit, delete, and move call the API; optimistic update with rollback on failure
+- [x] Replace client-side login from Part 4 with `POST /api/login`; log out calls the backend
+- [x] Remove `initialData` from production code path (keep it only in tests if needed)
+- [x] Update Playwright tests to use a fresh DB per run (`DATA_DIR` set to a temp dir)
 
 Tests:
 - Unit (Vitest): API wrappers with mocked fetch; `KanbanBoard` loading, error, and success states.

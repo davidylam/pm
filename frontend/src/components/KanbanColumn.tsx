@@ -10,7 +10,8 @@ type KanbanColumnProps = {
   cards: Card[];
   onRename: (columnId: string, title: string) => void;
   onAddCard: (columnId: string, title: string, details: string) => void;
-  onDeleteCard: (columnId: string, cardId: string) => void;
+  onUpdateCard: (cardId: string, changes: { title: string; details: string }) => void;
+  onDeleteCard: (cardId: string) => void;
 };
 
 export const KanbanColumn = ({
@@ -18,9 +19,21 @@ export const KanbanColumn = ({
   cards,
   onRename,
   onAddCard,
+  onUpdateCard,
   onDeleteCard,
 }: KanbanColumnProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
+
+  // The title is saved on blur or Enter, not on every keystroke. The key makes
+  // the input show the saved title again after a change or a rollback.
+  const commitTitle = (input: HTMLInputElement) => {
+    const title = input.value.trim();
+    if (!title) {
+      input.value = column.title;
+    } else if (title !== column.title) {
+      onRename(column.id, title);
+    }
+  };
 
   return (
     <section
@@ -40,8 +53,14 @@ export const KanbanColumn = ({
             </span>
           </div>
           <input
-            value={column.title}
-            onChange={(event) => onRename(column.id, event.target.value)}
+            key={column.title}
+            defaultValue={column.title}
+            onBlur={(event) => commitTitle(event.currentTarget)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
+            }}
             className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
             aria-label="Column title"
           />
@@ -53,7 +72,8 @@ export const KanbanColumn = ({
             <KanbanCard
               key={card.id}
               card={card}
-              onDelete={(cardId) => onDeleteCard(column.id, cardId)}
+              onUpdate={(changes) => onUpdateCard(card.id, changes)}
+              onDelete={() => onDeleteCard(card.id)}
             />
           ))}
         </SortableContext>

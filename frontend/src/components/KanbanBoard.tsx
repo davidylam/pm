@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -13,14 +13,19 @@ import {
 } from "@dnd-kit/core";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
+import * as api from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { moveCard, type BoardData, type Card } from "@/lib/kanban";
 
 type KanbanBoardProps = {
-  onLogout: () => void;
+  onSignedOut: () => void;
 };
 
-export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
-  const [board, setBoard] = useState<BoardData>(() => initialData);
+const DEFAULT_DETAILS = "No details yet.";
+
+export const KanbanBoard = ({ onSignedOut }: KanbanBoardProps) => {
+  const [board, setBoard] = useState<BoardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -29,7 +34,84 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
     })
   );
 
-  const cardsById = useMemo(() => board.cards, [board.cards]);
+  const handleError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        onSignedOut();
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    },
+    [onSignedOut]
+  );
+
+  useEffect(() => {
+    api.getBoard().then(setBoard).catch(handleError);
+  }, [handleError]);
+
+  // Apply the change to the screen straight away, send it to the server, and
+  // use the server's board when it answers. If the server fails, go back to
+  // the board as it was before the change.
+  const applyChange = async (
+    change: (current: BoardData) => BoardData,
+    send: () => Promise<BoardData>
+  ) => {
+    if (!board) {
+      return;
+    }
+    const previous = board;
+    setBoard(change(previous));
+    setError(null);
+    try {
+      setBoard(await send());
+    } catch (err) {
+      setBoard(previous);
+      handleError(err);
+    }
+  };
+
+  const handleRename = (columnId: string, title: string) =>
+    applyChange(
+      (current) => ({
+        ...current,
+        columns: current.columns.map((column) =>
+          column.id === columnId ? { ...column, title } : column
+        ),
+      }),
+      () => api.renameColumn(columnId, title)
+    );
+
+  const handleAddCard = (columnId: string, title: string, details: string) =>
+    // Not optimistic: the server creates the card and its ID.
+    applyChange(
+      (current) => current,
+      () => api.createCard(columnId, title, details || DEFAULT_DETAILS)
+    );
+
+  const handleUpdateCard = (cardId: string, changes: { title: string; details: string }) =>
+    applyChange(
+      (current) => ({
+        ...current,
+        cards: { ...current.cards, [cardId]: { ...current.cards[cardId], ...changes } },
+      }),
+      () => api.updateCard(cardId, changes)
+    );
+
+  const handleDeleteCard = (cardId: string) =>
+    applyChange(
+      (current) => {
+        const cards = { ...current.cards };
+        delete cards[cardId];
+        return {
+          cards,
+          columns: current.columns.map((column) => ({
+            ...column,
+            cardIds: column.cardIds.filter((id) => id !== cardId),
+          })),
+        };
+      },
+      () => api.deleteCard(cardId)
+    );
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
@@ -38,62 +120,37 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveCardId(null);
-
-    if (!over || active.id === over.id) {
+    if (!board || !over || active.id === over.id) {
       return;
     }
-
-    setBoard((prev) => ({
-      ...prev,
-      columns: moveCard(prev.columns, active.id as string, over.id as string),
-    }));
+    const cardId = active.id as string;
+    const next = moveCard(board.columns, cardId, over.id as string);
+    const target = next.find((column) => column.cardIds.includes(cardId));
+    if (!target) {
+      return;
+    }
+    const index = target.cardIds.indexOf(cardId);
+    void applyChange(
+      (current) => ({ ...current, columns: moveCard(current.columns, cardId, over.id as string) }),
+      () => api.moveCard(cardId, target.id, index)
+    );
   };
 
-  const handleRenameColumn = (columnId: string, title: string) => {
-    setBoard((prev) => ({
-      ...prev,
-      columns: prev.columns.map((column) =>
-        column.id === columnId ? { ...column, title } : column
-      ),
-    }));
+  const handleLogout = () => {
+    api.logout().then(onSignedOut).catch(handleError);
   };
 
-  const handleAddCard = (columnId: string, title: string, details: string) => {
-    const id = createId("card");
-    setBoard((prev) => ({
-      ...prev,
-      cards: {
-        ...prev.cards,
-        [id]: { id, title, details: details || "No details yet." },
-      },
-      columns: prev.columns.map((column) =>
-        column.id === columnId
-          ? { ...column, cardIds: [...column.cardIds, id] }
-          : column
-      ),
-    }));
-  };
+  if (!board) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-[1500px] items-center px-6">
+        <p className="text-sm font-semibold text-[var(--gray-text)]">
+          {error ?? "Loading board..."}
+        </p>
+      </main>
+    );
+  }
 
-  const handleDeleteCard = (columnId: string, cardId: string) => {
-    setBoard((prev) => {
-      return {
-        ...prev,
-        cards: Object.fromEntries(
-          Object.entries(prev.cards).filter(([id]) => id !== cardId)
-        ),
-        columns: prev.columns.map((column) =>
-          column.id === columnId
-            ? {
-                ...column,
-                cardIds: column.cardIds.filter((id) => id !== cardId),
-              }
-            : column
-        ),
-      };
-    });
-  };
-
-  const activeCard = activeCardId ? cardsById[activeCardId] : null;
+  const activeCard: Card | null = activeCardId ? board.cards[activeCardId] : null;
 
   return (
     <div className="relative overflow-hidden">
@@ -125,7 +182,7 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
             </div>
             <button
               type="button"
-              onClick={onLogout}
+              onClick={handleLogout}
               className="rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
             >
               Log out
@@ -142,6 +199,11 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
               </div>
             ))}
           </div>
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-[var(--secondary-purple)]">
+              {error}
+            </p>
+          )}
         </header>
 
         <DndContext
@@ -156,8 +218,9 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
                 key={column.id}
                 column={column}
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
-                onRename={handleRenameColumn}
+                onRename={handleRename}
                 onAddCard={handleAddCard}
+                onUpdateCard={handleUpdateCard}
                 onDeleteCard={handleDeleteCard}
               />
             ))}
