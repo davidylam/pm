@@ -17,7 +17,9 @@ docker build -t $Name .
 if ($LASTEXITCODE -ne 0) { Write-Error "docker build failed"; exit 1 }
 
 $DataPath = (Resolve-Path data).Path
-docker run -d --name $Name -p "${Port}:8000" -v "${DataPath}:/app/data" $Name | Out-Null
+$EnvArgs = @()
+if (Test-Path .env) { $EnvArgs = @("--env-file", ".env") }
+docker run -d --name $Name -p "${Port}:8000" -v "${DataPath}:/app/data" @EnvArgs $Name | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Error "docker run failed"; exit 1 }
 
 for ($i = 0; $i -lt 30; $i++) {

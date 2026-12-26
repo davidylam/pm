@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import board
+from app import ai, board
 from app.auth import SESSION_COOKIE, new_session_token, verify_password
 from app.db import connect, init_db
 from app.models import CardCreate, CardMove, CardUpdate, ColumnUpdate, LoginRequest
@@ -53,6 +53,14 @@ def create_app(
     @app.exception_handler(board.NotFound)
     def not_found(_request: Request, exc: board.NotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(ai.AINotConfigured)
+    def ai_not_configured(_request: Request, exc: ai.AINotConfigured) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @app.exception_handler(ai.AIError)
+    def ai_error(_request: Request, exc: ai.AIError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
     @app.get("/api/hello")
     def hello() -> dict[str, str]:
@@ -105,6 +113,11 @@ def create_app(
     def move_card(card_id: str, body: CardMove, user_id: UserId, conn: Db) -> dict:
         board.move_card(conn, user_id, card_id, body.column_id, body.index)
         return board.get_board(conn, user_id)
+
+    @app.post("/api/ai/ping")
+    def ai_ping(user_id: UserId) -> dict[str, str]:
+        answer = ai.chat([{"role": "user", "content": "What is 2+2? Reply with the number only."}])
+        return {"answer": answer}
 
     # Mounted last so /api routes take precedence over static files.
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

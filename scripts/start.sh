@@ -14,7 +14,9 @@ fi
 mkdir -p data
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker build -t "$NAME" .
-docker run -d --name "$NAME" -p "$PORT:8000" -v "$PWD/data:/app/data" "$NAME" >/dev/null
+ENV_ARGS=()
+if [ -f .env ]; then ENV_ARGS=(--env-file .env); fi
+docker run -d --name "$NAME" -p "$PORT:8000" -v "$PWD/data:/app/data" ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "$NAME" >/dev/null
 
 for _ in $(seq 1 30); do
   if curl -fsS "http://localhost:$PORT/api/hello" >/dev/null 2>&1; then

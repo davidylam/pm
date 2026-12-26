@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Parts 1-7 complete pending commit.
+Status: Parts 1-7 complete. Part 8 built; live OpenRouter check pending a `.env` key.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -192,15 +192,15 @@ Success criteria:
 Goal: backend calls OpenRouter with model `openai/gpt-oss-120b` and gets an answer to "2+2".
 
 Substeps:
-- [ ] Read `OPENROUTER_API_KEY` from `.env` in the project root (user creates this file; it is gitignored)
-- [ ] Pass the key into the container at run time (`--env-file .env` in the start scripts). Never bake it into the image
-- [ ] `backend/app/ai.py` - one function that posts to `https://openrouter.ai/api/v1/chat/completions` with the model and returns the reply text
-- [ ] Route `POST /api/ai/ping` (or a script) that asks "What is 2+2?" and returns the answer
-- [ ] Clear error if the key is missing (the only defensive check allowed here)
+- [x] Read `OPENROUTER_API_KEY` from `.env` in the project root (user creates this file; it is gitignored)
+- [x] Pass the key into the container at run time (`--env-file .env` in the start scripts). Never bake it into the image
+- [x] `backend/app/ai.py` - one function that posts to `https://openrouter.ai/api/v1/chat/completions` with the model and returns the reply text
+- [x] Route `POST /api/ai/ping` (or a script) that asks "What is 2+2?" and returns the answer
+- [x] Clear error if the key is missing (the only defensive check allowed here)
 
 Tests:
 - Unit (pytest): request body is built correctly; HTTP call mocked; missing key gives a clear error.
-- Integration (manual, once, with real key): `ping` returns text containing "4". Result recorded in the test report, not committed.
+- Integration (manual, once, with real key): `ping` returns text containing "4". Result recorded in the test report, not committed. PENDING: needs `.env`.
 
 Success criteria:
 - Real OpenRouter call returns an answer containing "4".
