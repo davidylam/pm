@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kanban board",
+  "description": "The board document returned by GET /api/board and used by the frontend (BoardData in frontend/src/lib/kanban.ts). Column and card positions are stored in the database only, not in this document; array order and cardIds order define the order.",
+  "type": "object",
+  "required": ["columns", "cards"],
+  "additionalProperties": false,
+  "properties": {
+    "columns": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "cardIds"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^col-[a-z0-9-]+$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "cardIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^card-[a-z0-9-]+$" }
+          }
+        }
+      }
+    },
+    "cards": {
+      "type": "object",
+      "propertyNames": { "pattern": "^card-[a-z0-9-]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "title", "details"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^card-[a-z0-9-]+$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "details": { "type": "string", "maxLength": 5000 }
+        }
+      }
+    }
+  }
+}
