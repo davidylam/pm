@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Part 1 approved. Part 2 in progress.
+Status: Parts 1-3 complete. Part 4 complete pending commit.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -67,13 +67,13 @@ Success criteria:
 Goal: the Next.js Kanban is statically built and served by FastAPI at `/`. Board state is still in memory (no persistence yet).
 
 Substeps:
-- [ ] Set `output: "export"` in `frontend/next.config.ts` (and `images: { unoptimized: true }` only if needed)
-- [ ] Copy `frontend/out` into the Docker image and have FastAPI serve it at `/` (replace hello-world page)
-- [ ] Keep `/api/*` routes ahead of the static mount so the API is not shadowed
-- [ ] Add a Node build stage to the Dockerfile
-- [ ] Remove unused starter SVGs from `frontend/public/`
-- [ ] Update `frontend/AGENTS.md` and `frontend/README.md` for the static build
-- [ ] Hello-world backend tests from Part 2 still pass; static file serving tests added
+- [x] Set `output: "export"` in `frontend/next.config.ts` (and `images: { unoptimized: true }` only if needed)
+- [x] Copy `frontend/out` into the Docker image and have FastAPI serve it at `/` (replace hello-world page)
+- [x] Keep `/api/*` routes ahead of the static mount so the API is not shadowed
+- [x] Add a Node build stage to the Dockerfile
+- [x] Remove unused starter SVGs from `frontend/public/`
+- [x] Update `frontend/AGENTS.md` and `frontend/README.md` for the static build
+- [x] Hello-world backend tests from Part 2 still pass; static file serving tests added
 
 Tests:
 - Frontend unit (Vitest): existing `kanban.test.ts` and `KanbanBoard.test.tsx` pass; add tests for any new code.
@@ -92,12 +92,12 @@ Success criteria:
 Goal: on first visit to `/`, the user sees a login form. Valid credentials (`user` / `password`) show the board. The user can log out.
 
 Substeps:
-- [ ] Add `LoginForm` component: username and password inputs, submit button (purple, per brand), inline error for wrong credentials
-- [ ] Add `auth` helper in `frontend/src/lib/auth.ts`: `login(username, password)`, `logout()`, `isLoggedIn()` backed by `sessionStorage`
-- [ ] `page.tsx` renders `LoginForm` when logged out, `KanbanBoard` when logged in
-- [ ] Add a "Log out" button in the board header
-- [ ] Logged-in state survives a page reload (same tab); closing the tab logs out
-- [ ] Credentials are hardcoded in one constant, not spread through the code
+- [x] Add `LoginForm` component: username and password inputs, submit button (purple, per brand), inline error for wrong credentials
+- [x] Add `auth` helper in `frontend/src/lib/auth.ts`: `login(username, password)`, `logout()`, `isLoggedIn()` backed by `sessionStorage`
+- [x] `page.tsx` renders `LoginForm` when logged out, `KanbanBoard` when logged in
+- [x] Add a "Log out" button in the board header
+- [x] Logged-in state survives a page reload (same tab); closing the tab logs out
+- [x] Credentials are hardcoded in one constant, not spread through the code
 
 Tests:
 - Unit (Vitest): `auth.ts` returns true only for `user` / `password`; logout clears state.
