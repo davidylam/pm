@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Parts 1-7 complete. Part 8 built; live OpenRouter check pending a `.env` key.
+Status: Parts 1-8 complete. Part 9 in progress.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -200,7 +200,7 @@ Substeps:
 
 Tests:
 - Unit (pytest): request body is built correctly; HTTP call mocked; missing key gives a clear error.
-- Integration (manual, once, with real key): `ping` returns text containing "4". Result recorded in the test report, not committed. PENDING: needs `.env`.
+- Integration (manual, once, with real key): `ping` returns text containing "4". Result recorded in the test report, not committed. PASSED 2026-12-28: `POST /api/ai/ping` in the Docker container returned `{"answer":"4"}`.
 
 Success criteria:
 - Real OpenRouter call returns an answer containing "4".
