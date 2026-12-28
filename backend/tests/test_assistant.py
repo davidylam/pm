@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import ai, assistant
+from app.board import NotFound, get_board
+from app.db import connect
 from app.models import ChatTurn
 from tests.conftest import column_cards
 
@@ -115,23 +117,86 @@ def test_unknown_operation_type_is_an_ai_error(monkeypatch, board):
         assistant.ask(board, [], "Hi")
 
 
-def test_chat_route_returns_message_and_no_update(signed_in, monkeypatch):
+def test_chat_route_returns_message_and_unchanged_board(signed_in, monkeypatch, example_board):
     monkeypatch.setattr(ai, "chat", fake_chat(reply("Five columns.")))
     response = signed_in.post("/api/chat", json={"message": "What columns?"})
     assert response.status_code == 200
-    assert response.json() == {"message": "Five columns.", "board_update": None}
+    assert response.json() == {"message": "Five columns.", "board": example_board}
 
 
-def test_chat_route_returns_operations_without_applying_them(signed_in, monkeypatch):
+def test_chat_route_applies_operations_and_returns_updated_board(signed_in, monkeypatch):
     operations = [{"type": "delete_card", "card_id": "card-1"}]
     monkeypatch.setattr(ai, "chat", fake_chat(reply("Removing it.", operations)))
 
     response = signed_in.post("/api/chat", json={"message": "Remove the first card"})
     assert response.status_code == 200
-    assert response.json()["board_update"] == {"operations": operations}
+    body = response.json()
+    assert body["message"] == "Removing it."
+    assert "card-1" not in body["board"]["cards"]
+    assert "card-1" not in signed_in.get("/api/board").json()["cards"]
 
-    board = signed_in.get("/api/board").json()
-    assert "card-1" in board["cards"]
+
+def test_chat_route_rejected_update_leaves_board_unchanged(signed_in, monkeypatch, example_board):
+    operations = [
+        {"type": "delete_card", "card_id": "card-1"},
+        {"type": "delete_card", "card_id": "card-99"},
+    ]
+    monkeypatch.setattr(ai, "chat", fake_chat(reply("Removing.", operations)))
+
+    response = signed_in.post("/api/chat", json={"message": "Remove two cards"})
+    assert response.status_code == 502
+    assert signed_in.get("/api/board").json() == example_board
+
+
+def test_apply_update_rolls_back_every_operation_on_failure(db_path, signed_in, example_board):
+    # Bypasses validate_update on purpose: the second operation fails in the
+    # data layer, so the first one must be rolled back too.
+    conn = connect(db_path)
+    (user_id,) = conn.execute("SELECT id FROM users WHERE username = 'user'").fetchone()
+    update = assistant.BoardUpdate.model_validate(
+        {
+            "operations": [
+                {"type": "delete_card", "card_id": "card-1"},
+                {"type": "rename_column", "column_id": "col-nope", "title": "x"},
+            ]
+        }
+    )
+    try:
+        with pytest.raises(NotFound):
+            assistant.apply_update(conn, user_id, update)
+        assert get_board(conn, user_id) == example_board
+    finally:
+        conn.close()
+
+
+def test_apply_update_applies_each_operation_type(db_path, signed_in):
+    conn = connect(db_path)
+    (user_id,) = conn.execute("SELECT id FROM users WHERE username = 'user'").fetchone()
+    update = assistant.BoardUpdate.model_validate(
+        {
+            "operations": [
+                {"type": "create_card", "column_id": "col-backlog", "title": "New", "details": "d"},
+                {"type": "update_card", "card_id": "card-1", "title": "Renamed", "details": None},
+                {"type": "move_card", "card_id": "card-2", "column_id": "col-done", "index": 0},
+                {"type": "delete_card", "card_id": "card-3"},
+                {"type": "rename_column", "column_id": "col-review", "title": "QA"},
+            ]
+        }
+    )
+    try:
+        assistant.apply_update(conn, user_id, update)
+        result = get_board(conn, user_id)
+    finally:
+        conn.close()
+
+    backlog = result["columns"][0]["cardIds"]
+    assert result["cards"]["card-1"]["title"] == "Renamed"
+    assert result["cards"]["card-1"]["details"] == "Draft quarterly themes with impact statements and metrics."
+    assert "card-3" not in result["cards"]
+    assert result["columns"][4]["cardIds"][0] == "card-2"
+    assert result["columns"][3]["title"] == "QA"
+    assert backlog[0] == "card-1"
+    assert result["cards"][backlog[-1]] == {"id": backlog[-1], "title": "New", "details": "d"}
 
 
 def test_chat_route_sends_history_and_board(signed_in, monkeypatch):
@@ -176,8 +241,9 @@ def test_chat_route_validates_input(signed_in, monkeypatch, body):
 
 
 @pytest.mark.skipif(not os.environ.get("OPENROUTER_API_KEY"), reason="needs a real OPENROUTER_API_KEY")
-def test_live_add_card_request_returns_create_operation(signed_in):
+def test_live_add_card_request_creates_card_in_backlog(signed_in):
     response = signed_in.post("/api/chat", json={"message": "Add a card called Test to Backlog"})
     assert response.status_code == 200
-    operations = (response.json()["board_update"] or {}).get("operations", [])
-    assert any(op["type"] == "create_card" and op["column_id"] == "col-backlog" for op in operations)
+    backlog = response.json()["board"]["columns"][0]
+    assert backlog["id"] == "col-backlog"
+    assert any(response.json()["board"]["cards"][cid]["title"] == "Test" for cid in backlog["cardIds"])

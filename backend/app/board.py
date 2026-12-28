@@ -6,6 +6,10 @@ class NotFound(Exception):
     pass
 
 
+# The write functions below do not commit. The caller wraps them in
+# `with conn:` so a request (or an AI reply) is applied as one transaction.
+
+
 def _user_board_id(conn: sqlite3.Connection, user_id: str) -> str:
     row = conn.execute("SELECT id FROM boards WHERE user_id = ?", (user_id,)).fetchone()
     if row is None:
@@ -64,23 +68,21 @@ def get_board(conn: sqlite3.Connection, user_id: str) -> dict:
 
 
 def rename_column(conn: sqlite3.Connection, user_id: str, column_id: str, title: str) -> None:
-    with conn:
-        _require_column(conn, user_id, column_id)
-        conn.execute("UPDATE columns SET title = ? WHERE id = ?", (title, column_id))
+    _require_column(conn, user_id, column_id)
+    conn.execute("UPDATE columns SET title = ? WHERE id = ?", (title, column_id))
 
 
 def create_card(
     conn: sqlite3.Connection, user_id: str, column_id: str, title: str, details: str
 ) -> None:
-    with conn:
-        _require_column(conn, user_id, column_id)
-        (count,) = conn.execute(
-            "SELECT count(*) FROM cards WHERE column_id = ?", (column_id,)
-        ).fetchone()
-        conn.execute(
-            "INSERT INTO cards (id, column_id, title, details, position) VALUES (?, ?, ?, ?, ?)",
-            (f"card-{secrets.token_hex(4)}", column_id, title, details, count),
-        )
+    _require_column(conn, user_id, column_id)
+    (count,) = conn.execute(
+        "SELECT count(*) FROM cards WHERE column_id = ?", (column_id,)
+    ).fetchone()
+    conn.execute(
+        "INSERT INTO cards (id, column_id, title, details, position) VALUES (?, ?, ?, ?, ?)",
+        (f"card-{secrets.token_hex(4)}", column_id, title, details, count),
+    )
 
 
 def update_card(
@@ -90,49 +92,46 @@ def update_card(
     title: str | None,
     details: str | None,
 ) -> None:
-    with conn:
-        _require_card(conn, user_id, card_id)
-        if title is not None:
-            conn.execute("UPDATE cards SET title = ? WHERE id = ?", (title, card_id))
-        if details is not None:
-            conn.execute("UPDATE cards SET details = ? WHERE id = ?", (details, card_id))
+    _require_card(conn, user_id, card_id)
+    if title is not None:
+        conn.execute("UPDATE cards SET title = ? WHERE id = ?", (title, card_id))
+    if details is not None:
+        conn.execute("UPDATE cards SET details = ? WHERE id = ?", (details, card_id))
 
 
 def delete_card(conn: sqlite3.Connection, user_id: str, card_id: str) -> None:
-    with conn:
-        card = _require_card(conn, user_id, card_id)
-        conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
-        conn.execute(
-            "UPDATE cards SET position = position - 1 WHERE column_id = ? AND position > ?",
-            (card["column_id"], card["position"]),
-        )
+    card = _require_card(conn, user_id, card_id)
+    conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
+    conn.execute(
+        "UPDATE cards SET position = position - 1 WHERE column_id = ? AND position > ?",
+        (card["column_id"], card["position"]),
+    )
 
 
 def move_card(
     conn: sqlite3.Connection, user_id: str, card_id: str, column_id: str, index: int
 ) -> None:
     """Move a card to column_id at index. Indexes past the end place the card last."""
-    with conn:
-        card = _require_card(conn, user_id, card_id)
-        _require_column(conn, user_id, column_id)
+    card = _require_card(conn, user_id, card_id)
+    _require_column(conn, user_id, column_id)
 
-        # Take the card out of its column first. Position -1 keeps it out of
-        # the renumbering below.
-        conn.execute("UPDATE cards SET position = -1 WHERE id = ?", (card_id,))
-        conn.execute(
-            "UPDATE cards SET position = position - 1 WHERE column_id = ? AND position > ?",
-            (card["column_id"], card["position"]),
-        )
+    # Take the card out of its column first. Position -1 keeps it out of
+    # the renumbering below.
+    conn.execute("UPDATE cards SET position = -1 WHERE id = ?", (card_id,))
+    conn.execute(
+        "UPDATE cards SET position = position - 1 WHERE column_id = ? AND position > ?",
+        (card["column_id"], card["position"]),
+    )
 
-        (count,) = conn.execute(
-            "SELECT count(*) FROM cards WHERE column_id = ? AND position >= 0", (column_id,)
-        ).fetchone()
-        target = min(index, count)
-        conn.execute(
-            "UPDATE cards SET position = position + 1 WHERE column_id = ? AND position >= ?",
-            (column_id, target),
-        )
-        conn.execute(
-            "UPDATE cards SET column_id = ?, position = ? WHERE id = ?",
-            (column_id, target, card_id),
-        )
+    (count,) = conn.execute(
+        "SELECT count(*) FROM cards WHERE column_id = ? AND position >= 0", (column_id,)
+    ).fetchone()
+    target = min(index, count)
+    conn.execute(
+        "UPDATE cards SET position = position + 1 WHERE column_id = ? AND position >= ?",
+        (column_id, target),
+    )
+    conn.execute(
+        "UPDATE cards SET column_id = ?, position = ? WHERE id = ?",
+        (column_id, target, card_id),
+    )

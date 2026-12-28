@@ -91,27 +91,32 @@ def create_app(
 
     @app.patch("/api/columns/{column_id}")
     def rename_column(column_id: str, body: ColumnUpdate, user_id: UserId, conn: Db) -> dict:
-        board.rename_column(conn, user_id, column_id, body.title)
+        with conn:
+            board.rename_column(conn, user_id, column_id, body.title)
         return board.get_board(conn, user_id)
 
     @app.post("/api/cards")
     def create_card(body: CardCreate, user_id: UserId, conn: Db) -> dict:
-        board.create_card(conn, user_id, body.column_id, body.title, body.details)
+        with conn:
+            board.create_card(conn, user_id, body.column_id, body.title, body.details)
         return board.get_board(conn, user_id)
 
     @app.patch("/api/cards/{card_id}")
     def update_card(card_id: str, body: CardUpdate, user_id: UserId, conn: Db) -> dict:
-        board.update_card(conn, user_id, card_id, body.title, body.details)
+        with conn:
+            board.update_card(conn, user_id, card_id, body.title, body.details)
         return board.get_board(conn, user_id)
 
     @app.delete("/api/cards/{card_id}")
     def delete_card(card_id: str, user_id: UserId, conn: Db) -> dict:
-        board.delete_card(conn, user_id, card_id)
+        with conn:
+            board.delete_card(conn, user_id, card_id)
         return board.get_board(conn, user_id)
 
     @app.post("/api/cards/{card_id}/move")
     def move_card(card_id: str, body: CardMove, user_id: UserId, conn: Db) -> dict:
-        board.move_card(conn, user_id, card_id, body.column_id, body.index)
+        with conn:
+            board.move_card(conn, user_id, card_id, body.column_id, body.index)
         return board.get_board(conn, user_id)
 
     @app.post("/api/ai/ping")
@@ -120,9 +125,13 @@ def create_app(
         return {"answer": answer}
 
     @app.post("/api/chat")
-    def chat(body: ChatRequest, user_id: UserId, conn: Db) -> assistant.AssistantReply:
+    def chat(body: ChatRequest, user_id: UserId, conn: Db) -> dict:
         current = board.get_board(conn, user_id)
-        return assistant.ask(current, body.history, body.message)
+        reply = assistant.ask(current, body.history, body.message)
+        if reply.board_update is not None:
+            assistant.apply_update(conn, user_id, reply.board_update)
+            current = board.get_board(conn, user_id)
+        return {"message": reply.message, "board": current}
 
     # Mounted last so /api routes take precedence over static files.
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

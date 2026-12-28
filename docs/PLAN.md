@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Parts 1-9 complete. Part 10 next.
+Status: Parts 1-10 complete. Chat sidebar live; real-model check done at the API level.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -189,7 +189,7 @@ Success criteria:
 
 ## Part 8: AI Connectivity
 
-Goal: backend calls OpenRouter with model `openai/gpt-oss-120b` and gets an answer to "2+2".
+Goal: backend calls OpenRouter with model `nvidia/nemotron-3.5-super-vl:free` and gets an answer to "2+2".
 
 Substeps:
 - [x] Read `OPENROUTER_API_KEY` from `.env` in the project root (user creates this file; it is gitignored)
@@ -212,9 +212,9 @@ Goal: each AI call sends the board JSON, the user's question, and the conversati
 
 Substeps:
 - [x] Define Pydantic response model: `message: str`, `board_update: BoardUpdate | None` where `BoardUpdate` is a list of operations (`create_card`, `update_card`, `move_card`, `delete_card`, `rename_column`) rather than a full board, to keep changes precise
-- [x] Send `response_format` JSON schema to OpenRouter; confirm `openai/gpt-oss-120b` supports structured outputs on OpenRouter (check model page; fall back to JSON mode plus Pydantic validation if not). Confirmed 2026-12-28: the OpenRouter models list shows `response_format` and `structured_outputs` for the model.
+- [x] Send `response_format` JSON schema to OpenRouter; confirm the model supports structured outputs on OpenRouter (check model page; fall back to JSON mode plus Pydantic validation if not). Confirmed 2026-12-28 for `nvidia/nemotron-3.5-super-vl:free`: the OpenRouter models list shows `response_format` and `structured_outputs`. Model history: `openai/gpt-oss-120b`, then `openrouter/free` (per-request routing, latency 11-57s), then `z-ai/glm-5.3:free` (HTTP 429 on every call), now `nvidia/nemotron-3.5-super-vl:free` (fixed, free, all live checks pass).
 - [x] Build prompt: system instructions, board JSON, conversation history (kept in memory per session for MVP), user question
-- [x] `POST /api/chat` accepts `{message, history}` and returns `{message, board_update}`
+- [x] `POST /api/chat` accepts `{message, history}` and returns `{message, board}` (Part 10 changed the response from `board_update` to the updated board)
 - [x] Do not apply the board update yet (Part 10 applies it); return it so tests can inspect it. Unless simpler to apply in Part 10 only.
 - [x] Validate returned operations against the board (unknown card IDs rejected)
 
@@ -233,19 +233,19 @@ Success criteria:
 Goal: a sidebar chat UI. When the AI returns board updates, they are applied to the backend and the board refreshes automatically.
 
 Substeps:
-- [ ] Backend: apply `board_update` operations transactionally through the Part 6 data layer; return the updated board in the chat response
-- [ ] Frontend: collapsible right-hand sidebar with message list, input, send button (purple), loading indicator, and error message
-- [ ] Frontend: keep chat history in component state; send last N messages (decide N, default 20) with each call
-- [ ] Frontend: when a chat response includes an updated board, replace board state (no page reload)
-- [ ] Visual design uses brand colours; sidebar does not cover the board on desktop (board shrinks or sidebar overlays on small screens)
-- [ ] Empty and long-message states handled; no emojis in UI copy
+- [x] Backend: apply `board_update` operations transactionally through the Part 6 data layer; return the updated board in the chat response. `POST /api/chat` now returns `{message, board}`; the board write functions no longer commit, and the caller's `with conn:` makes each request or AI reply one transaction.
+- [x] Frontend: collapsible right-hand sidebar with message list, input, send button (purple), loading indicator, and error message
+- [x] Frontend: keep chat history in component state; send last N messages (N = 20) with each call
+- [x] Frontend: when a chat response includes an updated board, replace board state (no page reload)
+- [x] Visual design uses brand colours; sidebar does not cover the board on desktop (board shrinks or sidebar overlays on small screens)
+- [x] Empty and long-message states handled; no emojis in UI copy
 
 Tests:
 - Unit (Vitest): chat component renders messages, disables send while loading, shows errors.
 - Unit (Vitest): board refreshes when a chat response contains updates.
 - Backend unit: applying each operation type updates the DB and rejects bad IDs atomically (no partial update).
 - e2e (Playwright) with a stubbed AI route (`page.route` mocks `/api/chat`): send a message, see reply; mocked update creates a card which appears without reload.
-- Manual e2e once with the real model: "Move card 'Align roadmap themes' to Done" moves it and the board refreshes.
+- Manual e2e once with the real model: "Move card 'Align roadmap themes' to Done" moves it and the board refreshes. PASSED 2026-12-28 at the API level in the Docker container (card moved to Done, then moved back). The browser click-through with the real model was not run; the board refresh is covered by the stubbed e2e and unit tests.
 
 Success criteria:
 - AI-created, moved, or edited cards show on the board without a reload.

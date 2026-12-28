@@ -1,9 +1,10 @@
 import json
+import sqlite3
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from app import ai
+from app import ai, board
 from app.models import CardTitle, ChatTurn, ColumnTitle, Details
 
 # Models describe the JSON the AI must return. Plain types (no length limits)
@@ -146,9 +147,25 @@ def validate_update(board: dict, update: BoardUpdate) -> None:
             check_title("column", op.title)
 
 
-def ask(board: dict, history: list[ChatTurn], message: str) -> AssistantReply:
-    text = ai.chat(build_messages(board, history, message), response_format=RESPONSE_FORMAT)
+def ask(current: dict, history: list[ChatTurn], message: str) -> AssistantReply:
+    text = ai.chat(build_messages(current, history, message), response_format=RESPONSE_FORMAT)
     reply = parse_reply(text)
     if reply.board_update is not None:
-        validate_update(board, reply.board_update)
+        validate_update(current, reply.board_update)
     return reply
+
+
+def apply_update(conn: sqlite3.Connection, user_id: str, update: BoardUpdate) -> None:
+    """Apply every operation in one transaction. Any failure rolls back all of them."""
+    with conn:
+        for op in update.operations:
+            if isinstance(op, CreateCard):
+                board.create_card(conn, user_id, op.column_id, op.title, op.details)
+            elif isinstance(op, UpdateCard):
+                board.update_card(conn, user_id, op.card_id, op.title, op.details)
+            elif isinstance(op, MoveCard):
+                board.move_card(conn, user_id, op.card_id, op.column_id, op.index)
+            elif isinstance(op, DeleteCard):
+                board.delete_card(conn, user_id, op.card_id)
+            elif isinstance(op, RenameColumn):
+                board.rename_column(conn, user_id, op.column_id, op.title)

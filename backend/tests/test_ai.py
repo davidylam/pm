@@ -30,7 +30,7 @@ def test_sends_model_messages_and_key(api_key):
     assert str(request.url) == ai.OPENROUTER_URL
     assert request.headers["Authorization"] == "Bearer test-key-123"
     assert json.loads(request.content) == {
-        "model": "openai/gpt-oss-120b",
+        "model": "nvidia/nemotron-3.5-super-vl:free",
         "messages": [{"role": "user", "content": "2+2?"}],
     }
 

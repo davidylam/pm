@@ -3,7 +3,7 @@ import os
 import httpx
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-MODEL = "openai/gpt-oss-120b"
+MODEL = "nvidia/nemotron-3.5-super-vl:free"
 
 
 class AIError(Exception):

@@ -45,3 +45,9 @@ export const deleteCard = (cardId: string) => request<BoardData>("DELETE", `/api
 
 export const moveCard = (cardId: string, columnId: string, index: number) =>
   request<BoardData>("POST", `/api/cards/${cardId}/move`, { column_id: columnId, index });
+
+export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+// The server applies any board changes the AI proposed and returns the board.
+export const sendChat = (message: string, history: ChatMessage[]) =>
+  request<{ message: string; board: BoardData }>("POST", "/api/chat", { message, history });

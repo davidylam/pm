@@ -14,6 +14,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
     renameColumn: vi.fn(),
     createCard: vi.fn(),
     updateCard: vi.fn(),
+    sendChat: vi.fn(),
     deleteCard: vi.fn(),
   };
 });
@@ -159,5 +160,27 @@ describe("KanbanBoard", () => {
 
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1));
     expect(api.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows cards the AI created without a reload", async () => {
+    const withNewCard: BoardData = {
+      columns: [
+        { id: "col-backlog", title: "Backlog", cardIds: ["card-1", "card-2", "card-new"] },
+        { id: "col-done", title: "Done", cardIds: [] },
+      ],
+      cards: {
+        ...serverBoard.cards,
+        "card-new": { id: "card-new", title: "From chat", details: "" },
+      },
+    };
+    vi.mocked(api.sendChat).mockResolvedValue({ message: "Card added", board: withNewCard });
+    await renderBoard();
+
+    await userEvent.click(screen.getByRole("button", { name: "Open chat" }));
+    await userEvent.type(screen.getByLabelText("Message"), "Add a card called From chat");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await within(backlog()).findByText("From chat")).toBeInTheDocument();
+    expect(screen.getByText("Card added")).toBeInTheDocument();
   });
 });
