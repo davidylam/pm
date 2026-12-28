@@ -47,6 +47,20 @@ test("moves a card between columns and keeps it after reload", async ({ page }) 
   await expect(columnFor(page, "col-review").getByTestId("card-card-1")).toBeVisible();
 });
 
+// The pointer decides the column, even when the dragged card overlaps a neighbour.
+test("drops a card into the column under the pointer", async ({ page }) => {
+  const target = await page.getByTestId("column-col-review").boundingBox();
+  const card = await page.getByTestId("card-card-3").boundingBox();
+  if (!target || !card) {
+    throw new Error("Unable to resolve drag coordinates.");
+  }
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 15 });
+  await page.mouse.up();
+  await expect(columnFor(page, "col-review").getByTestId("card-card-3")).toBeVisible();
+});
+
 test("edits a card and keeps the changes after reload", async ({ page }) => {
   const card = page.getByTestId("card-card-2");
   await card.getByRole("button", { name: /edit gather customer signals/i }).click();

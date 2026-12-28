@@ -7,7 +7,9 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  closestCorners,
+  pointerWithin,
+  rectIntersection,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -23,6 +25,13 @@ type KanbanBoardProps = {
 };
 
 const DEFAULT_DETAILS = "No details yet.";
+
+// Pick the drop target under the pointer. closestCorners compares the dragged
+// card's corners instead, so a card could land in a neighbouring column.
+const collisionDetection: CollisionDetection = (args) => {
+  const underPointer = pointerWithin(args);
+  return underPointer.length > 0 ? underPointer : rectIntersection(args);
+};
 
 export const KanbanBoard = ({ onSignedOut }: KanbanBoardProps) => {
   const [board, setBoard] = useState<BoardData | null>(null);
@@ -210,7 +219,7 @@ export const KanbanBoard = ({ onSignedOut }: KanbanBoardProps) => {
 
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCorners}
+            collisionDetection={collisionDetection}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
           >
