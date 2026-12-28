@@ -1,6 +1,6 @@
 # Project Management MVP - Plan
 
-Status: Parts 1-8 complete. Part 9 in progress.
+Status: Parts 1-9 complete. Part 10 next.
 
 Conventions for every part:
 - Work in small steps; tick each box only when its test passes.
@@ -211,17 +211,17 @@ Success criteria:
 Goal: each AI call sends the board JSON, the user's question, and the conversation history. The reply uses Structured Outputs: a message for the user and an optional board update.
 
 Substeps:
-- [ ] Define Pydantic response model: `message: str`, `board_update: BoardUpdate | None` where `BoardUpdate` is a list of operations (`create_card`, `update_card`, `move_card`, `delete_card`, `rename_column`) rather than a full board, to keep changes precise
-- [ ] Send `response_format` JSON schema to OpenRouter; confirm `openai/gpt-oss-120b` supports structured outputs on OpenRouter (check model page; fall back to JSON mode plus Pydantic validation if not)
-- [ ] Build prompt: system instructions, board JSON, conversation history (kept in memory per session for MVP), user question
-- [ ] `POST /api/chat` accepts `{message, history}` and returns `{message, board_update}`
-- [ ] Do not apply the board update yet (Part 10 applies it); return it so tests can inspect it. Unless simpler to apply in Part 10 only.
-- [ ] Validate returned operations against the board (unknown card IDs rejected)
+- [x] Define Pydantic response model: `message: str`, `board_update: BoardUpdate | None` where `BoardUpdate` is a list of operations (`create_card`, `update_card`, `move_card`, `delete_card`, `rename_column`) rather than a full board, to keep changes precise
+- [x] Send `response_format` JSON schema to OpenRouter; confirm `openai/gpt-oss-120b` supports structured outputs on OpenRouter (check model page; fall back to JSON mode plus Pydantic validation if not). Confirmed 2026-12-28: the OpenRouter models list shows `response_format` and `structured_outputs` for the model.
+- [x] Build prompt: system instructions, board JSON, conversation history (kept in memory per session for MVP), user question
+- [x] `POST /api/chat` accepts `{message, history}` and returns `{message, board_update}`
+- [x] Do not apply the board update yet (Part 10 applies it); return it so tests can inspect it. Unless simpler to apply in Part 10 only.
+- [x] Validate returned operations against the board (unknown card IDs rejected)
 
 Tests:
 - Unit (pytest): prompt contains board JSON and history; response parsed into model; invalid JSON or schema mismatch raises a clear error.
 - Unit: operation validation rejects unknown card/column IDs.
-- Integration (real API, manual or marked test that skips without key): "Add a card called Test to Backlog" returns a `create_card` operation for the Backlog column; "What is on my board?" returns a message and no update.
+- Integration (real API, manual or marked test that skips without key): "Add a card called Test to Backlog" returns a `create_card` operation for the Backlog column; "What is on my board?" returns a message and no update. PASSED 2026-12-28 in the Docker container: both as specified, plus 7 more prompts (rename, move, delete, update, multi-create, small talk, follow-up with history), all valid; board unchanged afterwards.
 - Tests run with a mock OpenRouter by default; real-call tests are opt-in.
 
 Success criteria:
